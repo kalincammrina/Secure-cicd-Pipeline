@@ -4,7 +4,7 @@ A GitHub Actions pipeline for a Node.js API that **won't deploy anything unless 
 
 ## Pipeline
 
-Interactive overview: open [`docs/pipeline-overview.html`](docs/pipeline-overview.html) in a browser and pick a change to see which gate blocks it.
+**Live interactive overview: https://kalincammrina.github.io/Secure-cicd-Pipeline/** (pick a change to see which gate blocks it). Source: [`docs/pipeline-overview.html`](docs/pipeline-overview.html), published by `.github/workflows/pages.yml`.
 
 
 ```
