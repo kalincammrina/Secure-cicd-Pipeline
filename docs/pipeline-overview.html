@@ -97,7 +97,7 @@ const CHECKS=[
   [true,"Trivy config: 0 HIGH or CRITICAL findings","Dockerfile and Kubernetes manifests"],
   [true,"Workflow file passes actionlint",""],
   [true,"Manifests accepted by a real k3s API server; restricted Pod Security admitted the pods","found and fixed a namespace-ordering bug"],
-  [false,"Semgrep and the Trivy image scan","run on GitHub after the first push"]
+  [true,"On GitHub Actions: every gate passes and the image is pushed to GHCR","first run caught real issues: unpinned actions and CVEs in the base image's npm, now fixed"]
 ];
 const $=id=>document.getElementById(id);
 // Build elements with textContent only, so no text is ever parsed as HTML.

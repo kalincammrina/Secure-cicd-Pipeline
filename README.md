@@ -37,7 +37,7 @@ Interactive overview: open [`docs/pipeline-overview.html`](docs/pipeline-overvie
 
 ## Security built into the app and cluster
 - **App:** `helmet` security headers, input validation, 10 KB body limit, no stack traces leaked, `x-powered-by` hidden.
-- **Image:** multi-stage build, production dependencies only, runs as the non-root `node` user, has a health check.
+- **Image:** multi-stage build, production dependencies only, base image pinned by digest, OS packages upgraded, and npm/npx/yarn/corepack **removed** from the final image (the app doesn't need them, and Trivy found HIGH/CRITICAL CVEs in npm's bundled packages). Runs as the non-root `node` user, has a health check.
 - **Kubernetes:**
   - The namespace enforces the Pod Security Standard **`restricted`**.
   - Pods run as non-root, read-only root filesystem, all capabilities dropped, `seccomp: RuntimeDefault`, no service-account token.
@@ -47,6 +47,10 @@ Interactive overview: open [`docs/pipeline-overview.html`](docs/pipeline-overvie
   - Least-privilege `GITHUB_TOKEN` permissions per job.
   - Images are tagged with the commit SHA, never `latest`, so every deploy can be traced to a commit.
   - Results are uploaded as SARIF to GitHub's **Security** tab.
+- **Supply chain:**
+  - Every GitHub Action is pinned to a full commit SHA, so a moved or hijacked tag can't change what runs.
+  - npm dependencies use exact versions; `package-lock.json` is enforced with `npm ci`.
+  - **Dependabot** opens update PRs weekly, waits 7 days before suggesting a brand-new release (cooldown), and skips major versions, which need a manual upgrade. Every Dependabot PR goes through the full pipeline.
   - The deploy runs on a self-hosted runner inside your network, so the **Kubernetes API is never exposed to the internet**.
 
 ## Folder layout
