@@ -33,6 +33,9 @@ sudo -u runner ./config.sh --unattended --replace \
   --url "https://github.com/${github_repo}" \
   --token "${runner_token}" \
   --name secure-cicd-k3s --labels k3s
+# Jobs use the runner user's kubeconfig (k3s's default one is root-only).
+echo "KUBECONFIG=/home/runner/.kube/config" >> .env
+chown runner:runner .env
 ./svc.sh install runner
 ./svc.sh start
 

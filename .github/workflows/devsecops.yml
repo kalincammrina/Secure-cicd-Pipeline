@@ -137,6 +137,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Apply manifests and roll out the scanned image
         run: |
+          # k3s's kubectl defaults to /etc/rancher/k3s/k3s.yaml (root-only);
+          # the unprivileged runner user has its own copy.
+          export KUBECONFIG="$HOME/.kube/config"
           kubectl apply -f k8s/
           kubectl -n secure-tasks set image deployment/secure-tasks-api "app=$IMAGE:${{ github.sha }}"
           kubectl -n secure-tasks rollout status deployment/secure-tasks-api --timeout=120s
