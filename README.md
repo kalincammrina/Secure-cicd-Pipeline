@@ -81,6 +81,8 @@ git push -u origin main
 The four scan jobs run straight away, and `push-image` publishes the image to **Packages**. `deploy` is skipped until you set up k3s (Steps 3–5) and add a repository variable **`K3S_DEPLOY` = `true`** (Settings → Secrets and variables → Actions → Variables).
 
 ## Step 3: create the k3s cluster
+**Fastest:** [`infra/`](infra/README.md) creates an EC2 VM with k3s and the runner already installed (one `terraform apply`), which covers Steps 3 to 5. To do it by hand instead:
+
 On any Ubuntu VM (an AWS EC2 `t3.small`, a spare laptop, or a local VM in VirtualBox or Multipass):
 ```bash
 curl -sfL https://get.k3s.io | sh -

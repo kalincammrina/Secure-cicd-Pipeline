@@ -1,0 +1,39 @@
+#!/bin/bash
+# Runs once, as root, on the VM's first boot. Log: /var/log/cloud-init-output.log
+set -euxo pipefail
+
+# --- 1 GB swap: headroom for k3s + the runner on a 2 GB VM
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# --- k3s (single node). Traefik is off: the app is exposed as a NodePort.
+# Secrets are encrypted at rest; the kubeconfig is readable by root only.
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - \
+  --disable traefik --secrets-encryption --write-kubeconfig-mode 600
+until k3s kubectl get nodes 2>/dev/null | grep -q ' Ready'; do sleep 5; done
+
+# --- GitHub self-hosted runner, as an unprivileged "runner" user
+id runner >/dev/null 2>&1 || useradd --create-home --shell /bin/bash runner
+install -d -o runner -g runner -m 700 /home/runner/.kube
+install -o runner -g runner -m 600 /etc/rancher/k3s/k3s.yaml /home/runner/.kube/config
+
+cd /home/runner
+curl -fsSL -o runner.tgz \
+  "https://github.com/actions/runner/releases/download/v${runner_version}/actions-runner-linux-x64-${runner_version}.tar.gz"
+echo "${runner_sha256}  runner.tgz" | sha256sum -c -     # refuse a tampered download
+install -d -o runner -g runner actions-runner
+tar xzf runner.tgz -C actions-runner && rm runner.tgz
+chown -R runner:runner actions-runner
+cd actions-runner
+./bin/installdependencies.sh
+
+sudo -u runner ./config.sh --unattended --replace \
+  --url "https://github.com/${github_repo}" \
+  --token "${runner_token}" \
+  --name secure-cicd-k3s --labels k3s
+./svc.sh install runner
+./svc.sh start
+
+echo "k3s and the GitHub runner are ready"

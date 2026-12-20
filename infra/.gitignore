@@ -1,0 +1,6 @@
+# Terraform state can contain secrets (here: the runner registration token).
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
