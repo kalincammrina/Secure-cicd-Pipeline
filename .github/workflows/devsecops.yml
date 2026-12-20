@@ -94,7 +94,7 @@ jobs:
         with: { sarif_file: trivy.sarif, category: trivy }
       - name: Save image for the push job
         run: docker save "$IMAGE:${{ github.sha }}" | gzip > image.tar.gz
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: image, path: image.tar.gz, retention-days: 1 }
 
   # ------------------------------- 5. Push: only if EVERY gate above passed
