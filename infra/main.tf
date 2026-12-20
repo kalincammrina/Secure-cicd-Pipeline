@@ -99,6 +99,10 @@ resource "aws_iam_instance_profile" "node" {
 }
 
 # ------------------------------------------------------------------- VM
+# Accepted risk: the VM has a public IP so the app is reachable and the runner
+# can reach GitHub without a NAT gateway + load balancer (~USD 50/month).
+# Mitigated by the security group: only :30080 in, no SSH.
+# nosemgrep: aws-ec2-has-public-ip
 resource "aws_instance" "k3s" {
   ami                    = data.aws_ssm_parameter.ubuntu.value
   instance_type          = var.instance_type
