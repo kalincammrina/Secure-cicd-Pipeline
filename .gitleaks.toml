@@ -1,0 +1,3 @@
+# Use gitleaks' built-in rules (AWS keys, GitHub tokens, private keys, ...).
+[extend]
+useDefault = true

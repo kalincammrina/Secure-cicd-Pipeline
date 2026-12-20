@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure CI/CD pipeline</title>
+<meta name="claude:search" content="An interactive diagram of a DevSecOps CI/CD pipeline built with GitHub Actions. Pick a code change, such as a leaked key or an injection bug, and see which security gate (tests, Semgrep, Gitleaks, Trivy) stops it before it reaches the Kubernetes cluster. Also lists the hardening and local test results.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#131f4a;--line:#2a3870;--ink:#eef1fb;--mute:#a9b3d6;--blue:#3b4fd8;--teal:#4fc1c6;--yellow:#f7e463;--red:#e8452c}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Red Hat Display",sans-serif;margin:0 0 10px}
+h2{font:700 26px/1.15 "Red Hat Display",sans-serif;margin:46px 0 14px}
+p{max-width:70ch;color:var(--mute);margin:0 0 12px}
+code{font:14px "Red Hat Mono",monospace;overflow-wrap:anywhere}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 18px}
+.picks button{font:500 15px "Red Hat Text",sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.picks button[aria-pressed=true]{background:var(--yellow);color:#0b1433;border-color:var(--yellow)}
+.picks button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.flow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.col{display:flex;flex-direction:column;gap:10px;justify-content:center}
+.node{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .25s,background .25s}
+.node b{display:block;font:700 16px "Red Hat Display",sans-serif}
+.node span{display:block;font-size:13.5px;color:var(--mute)}
+.node em{display:block;font-style:normal;font:500 13px "Red Hat Mono",monospace;margin-top:6px}
+.node.pass{border-color:var(--teal)}.node.pass em{color:var(--teal)}
+.node.fail{border-color:var(--red);background:#3a1630}.node.fail em{color:#ff9b88}
+.node.blocked{opacity:.45}.node.blocked em{color:var(--mute)}
+.arrow{align-self:center;color:var(--mute);font-size:13px;text-align:center}
+.verdict{margin:18px 0 0;padding:16px 18px;border-radius:12px;font:700 18px "Red Hat Display",sans-serif}
+.verdict.ok{background:#0f3b40;color:var(--teal)}.verdict.no{background:#3a1630;color:#ff9b88}
+.verdict small{display:block;font:400 15px "Red Hat Text",sans-serif;color:var(--ink);margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--panel);border-radius:12px;padding:16px}
+.card h3{font:700 17px "Red Hat Display",sans-serif;margin:0 0 8px}
+.card ul{margin:0;padding-left:18px;color:var(--mute);font-size:15px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;background:var(--panel);border-radius:10px;padding:10px 14px}
+.row i{font-style:normal;font-weight:700}.row .y{color:var(--teal)}.row .n{color:var(--yellow)}
+.row small{display:block;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:820px){.flow{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}}
+@media(prefers-reduced-motion:reduce){.node{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Nothing ships unless every gate passes</h1>
+<p>A GitHub Actions pipeline for a Node.js API. Every push runs four checks in parallel; only a push to <code>main</code> where all four pass is published and rolled out to Kubernetes (k3s). Pick a change to see what happens.</p>
+
+<div class="picks" id="picks" role="group" aria-label="Choose a change"></div>
+
+<div class="flow">
+  <div class="col"><div class="node pass"><b>git push</b><span>to main or a pull request</span><em id="change">clean commit</em></div></div>
+  <div class="col" id="gates"></div>
+  <div class="col"><div class="node" id="push"><b>Push image</b><span>GHCR, tagged with commit SHA</span><em></em></div></div>
+  <div class="col"><div class="node" id="deploy"><b>Deploy to k3s</b><span>apply → rollout → smoke test</span><em></em></div></div>
+</div>
+<div class="verdict" id="verdict" role="status"></div>
+
+<h2>What was verified</h2>
+<div class="rows" id="checks"></div>
+<p class="note">Semgrep and the Trivy image scan download rules and a vulnerability database from hosts the build sandbox couldn't reach, so they run for the first time on GitHub.</p>
+
+<h2>Security built in</h2>
+<div class="grid">
+  <div class="card"><h3>App</h3><ul><li>Helmet security headers</li><li>Input validation, 10 KB body limit</li><li>No stack traces to clients</li><li><code>x-powered-by</code> hidden</li></ul></div>
+  <div class="card"><h3>Container image</h3><ul><li>Multi-stage build, production deps only</li><li>Runs as non-root <code>node</code> user</li><li>Health check</li></ul></div>
+  <div class="card"><h3>Kubernetes</h3><ul><li>Namespace enforces the <code>restricted</code> Pod Security Standard</li><li>Read-only filesystem, all capabilities dropped, seccomp</li><li>NetworkPolicy: port 3000 in, DNS out</li><li>Zero-downtime rolling updates</li></ul></div>
+  <div class="card"><h3>Pipeline</h3><ul><li>Least-privilege token per job</li><li>The scanned image is the image shipped</li><li>Deploy runs on a self-hosted runner, so the cluster API stays private</li><li>Results appear in GitHub's Security tab</li></ul></div>
+</div>
+</main>
+<script>
+{
+const GATES=[
+  {id:"tests",name:"Unit tests + npm audit",tool:"node --test, npm audit"},
+  {id:"semgrep",name:"SAST",tool:"Semgrep"},
+  {id:"gitleaks",name:"Secret scan",tool:"Gitleaks (full history)"},
+  {id:"trivy",name:"Image + config scan",tool:"Trivy"}
+];
+const CHANGES=[
+  {id:"clean",label:"Clean commit",fail:{},why:"All four gates pass, so the scanned image is pushed and rolled out."},
+  {id:"key",label:"Leaked AWS key",fail:{gitleaks:"aws-access-token found"},why:"Gitleaks finds the key. Deleting it in a later commit still fails, because it stays in git history: the key must be revoked."},
+  {id:"inject",label:"Command injection",fail:{semgrep:"exec() with user input"},why:"Semgrep flags child_process.exec() built from req.query: an attacker could run shell commands."},
+  {id:"oldimg",label:"Old base image",fail:{trivy:"HIGH/CRITICAL CVEs"},why:"Trivy finds known vulnerabilities with fixes available in node:14-alpine packages."},
+  {id:"priv",label:"Privileged pod",fail:{trivy:"privileged: true"},why:"Trivy's config scan flags the manifest, and the restricted namespace would reject the pod anyway."},
+  {id:"bug",label:"Broken validation",fail:{tests:"1 test failed"},why:"The input-validation test catches the regression before any security scan matters."}
+];
+const CHECKS=[
+  [true,"5 of 5 app tests pass","health, security headers, CRUD, validation, 413 on huge bodies"],
+  [true,"Image runs read-only, as non-root, with all capabilities dropped","docker run --read-only --cap-drop ALL"],
+  [true,"Gitleaks: no secrets in the project, and it blocks a planted fake AWS key","exit code 1 on the planted key"],
+  [true,"Trivy config: 0 HIGH or CRITICAL findings","Dockerfile and Kubernetes manifests"],
+  [true,"Workflow file passes actionlint",""],
+  [true,"Manifests accepted by a real k3s API server; restricted Pod Security admitted the pods","found and fixed a namespace-ordering bug"],
+  [false,"Semgrep and the Trivy image scan","run on GitHub after the first push"]
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("gates").innerHTML=GATES.map(g=>`<div class="node" id="g-${g.id}"><b>${g.name}</b><span>${g.tool}</span><em></em></div>`).join("");
+$("checks").innerHTML=CHECKS.map(([ok,t,s])=>`<div class="row"><i class="${ok?"y":"n"}">${ok?"✔":"…"}</i><div>${esc(t)}${s?`<small>${esc(s)}</small>`:""}</div></div>`).join("");
+$("picks").innerHTML=CHANGES.map(c=>`<button type="button" data-id="${c.id}" aria-pressed="false">${c.label}</button>`).join("");
+function show(id){
+  const c=CHANGES.find(x=>x.id===id)||CHANGES[0];
+  document.querySelectorAll("#picks button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===c.id));
+  $("change").textContent=c.label.toLowerCase();
+  const failed=Object.keys(c.fail).length>0;
+  GATES.forEach(g=>{const n=$("g-"+g.id),f=c.fail[g.id];n.className="node "+(f?"fail":"pass");n.querySelector("em").textContent=f?"✘ "+f:"✔ passed";});
+  for(const [id,ok] of [["push","pushed"],["deploy","rolled out, smoke test OK"]]){const n=$(id);n.className="node "+(failed?"blocked":"pass");n.querySelector("em").textContent=failed?"skipped: a gate failed":"✔ "+ok;}
+  const v=$("verdict");v.className="verdict "+(failed?"no":"ok");
+  v.innerHTML=(failed?"Blocked before production":"Shipped")+`<small>${esc(c.why)}</small>`;
+  if(location.hash!=="#"+c.id)history.replaceState(null,"","#"+c.id);
+}
+$("picks").addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(b.dataset.id);});
+document.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key)||!e.target.closest("#picks"))return;const bs=[...document.querySelectorAll("#picks button")],i=bs.indexOf(e.target),n=bs[(i+(e.key==="ArrowRight"?1:bs.length-1))%bs.length];n.focus();n.click();});
+addEventListener("hashchange",()=>show(location.hash.slice(1)));
+show(location.hash.slice(1)||"key");
+}
+</script>
+</body>
+</html>

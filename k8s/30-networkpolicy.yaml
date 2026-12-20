@@ -1,0 +1,20 @@
+# Only allow inbound traffic to the app's port; block all outbound traffic
+# except DNS (the app needs nothing else). Limits damage if it's ever hacked.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: secure-tasks-api
+  namespace: secure-tasks
+spec:
+  podSelector:
+    matchLabels: { app: secure-tasks-api }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - port: 3000
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
