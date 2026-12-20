@@ -6,9 +6,19 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }   # one PR for all action bumps
   - package-ecosystem: npm
     directory: /app
     schedule: { interval: weekly }
+    ignore:
+      # Major versions (e.g. Express 5) have breaking changes: upgrade those by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /app
     schedule: { interval: weekly }
+    ignore:
+      # Stay on Node 22 LTS; get its security patches, not new major versions.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
