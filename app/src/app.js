@@ -5,6 +5,9 @@ const express = require("express");
 const helmet = require("helmet");
 
 function createApp() {
+  // CSRF protection (csurf) is not needed: this is a JSON API with no cookies or
+  // sessions, so a browser can't be tricked into sending authenticated requests.
+  // nosemgrep: express-check-csurf-middleware-usage
   const app = express();
   const tasks = new Map();
 

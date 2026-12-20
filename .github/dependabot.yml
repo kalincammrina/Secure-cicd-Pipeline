@@ -1,0 +1,14 @@
+# Pinned versions (action SHAs, base image digest, exact npm versions) are safer,
+# but they don't update themselves. Dependabot opens a weekly PR for each bump,
+# and the full DevSecOps pipeline runs on that PR before you merge it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /app
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /app
+    schedule: { interval: weekly }

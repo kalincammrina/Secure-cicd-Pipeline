@@ -100,10 +100,11 @@ const CHECKS=[
   [false,"Semgrep and the Trivy image scan","run on GitHub after the first push"]
 ];
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-$("gates").innerHTML=GATES.map(g=>`<div class="node" id="g-${g.id}"><b>${g.name}</b><span>${g.tool}</span><em></em></div>`).join("");
-$("checks").innerHTML=CHECKS.map(([ok,t,s])=>`<div class="row"><i class="${ok?"y":"n"}">${ok?"✔":"…"}</i><div>${esc(t)}${s?`<small>${esc(s)}</small>`:""}</div></div>`).join("");
-$("picks").innerHTML=CHANGES.map(c=>`<button type="button" data-id="${c.id}" aria-pressed="false">${c.label}</button>`).join("");
+// Build elements with textContent only, so no text is ever parsed as HTML.
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);for(const k of kids)if(k!=null&&k!==false)n.append(k);return n;};
+$("gates").replaceChildren(...GATES.map(g=>el("div",{className:"node",id:"g-"+g.id},el("b",{textContent:g.name}),el("span",{textContent:g.tool}),el("em"))));
+$("checks").replaceChildren(...CHECKS.map(([ok,t,s])=>el("div",{className:"row"},el("i",{className:ok?"y":"n",textContent:ok?"✔":"…"}),el("div",{},t,s&&el("small",{textContent:s})))));
+$("picks").replaceChildren(...CHANGES.map(c=>{const b=el("button",{type:"button",textContent:c.label});b.dataset.id=c.id;b.setAttribute("aria-pressed","false");return b;}));
 function show(id){
   const c=CHANGES.find(x=>x.id===id)||CHANGES[0];
   document.querySelectorAll("#picks button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===c.id));
@@ -112,7 +113,7 @@ function show(id){
   GATES.forEach(g=>{const n=$("g-"+g.id),f=c.fail[g.id];n.className="node "+(f?"fail":"pass");n.querySelector("em").textContent=f?"✘ "+f:"✔ passed";});
   for(const [id,ok] of [["push","pushed"],["deploy","rolled out, smoke test OK"]]){const n=$(id);n.className="node "+(failed?"blocked":"pass");n.querySelector("em").textContent=failed?"skipped: a gate failed":"✔ "+ok;}
   const v=$("verdict");v.className="verdict "+(failed?"no":"ok");
-  v.innerHTML=(failed?"Blocked before production":"Shipped")+`<small>${esc(c.why)}</small>`;
+  v.replaceChildren(failed?"Blocked before production":"Shipped",el("small",{textContent:c.why}));
   if(location.hash!=="#"+c.id)history.replaceState(null,"","#"+c.id);
 }
 $("picks").addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(b.dataset.id);});
